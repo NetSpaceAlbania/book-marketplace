@@ -61,6 +61,13 @@ with TemporaryDirectory(prefix="market-test-") as temp:
         ):
             Book.objects.create(
                 titulli=title,
+                author={
+                    17: "Ismail Kadare",
+                    19: "Ismail Kadare",
+                    20: "Gjergj Fishta",
+                    21: "Ismail Kadare",
+                    22: "Jakov Xoxa",
+                }.get(i, ""),
                 owner=seller,
                 cmimi=350 + i * 100,
                 description="Libër i përdorur, në gjendje të mirë.",

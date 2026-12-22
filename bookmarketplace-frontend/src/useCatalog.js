@@ -22,8 +22,12 @@ export function useCatalog(filters, saved) {
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
   const remote = Boolean(page.choices);
+  const invalidPrice = Boolean(
+    filters.min && filters.max && Number(filters.min) > Number(filters.max),
+  );
+  const empty = invalidPrice || (favorites && !saved.length);
   const pending =
-    remote && (result.query !== query || result.offset !== offset);
+    remote && !empty && (result.query !== query || result.offset !== offset);
   useEffect(() => {
     if (!pending) return;
     const controller = new AbortController();
@@ -57,21 +61,24 @@ export function useCatalog(filters, saved) {
       controller.abort();
     };
   }, [pending, query, offset, retry]);
-  const books = remote
-    ? result.query === query
-      ? result.books
-      : []
-    : filterBooks(
-        favorites
-          ? page.books.filter((book) => saved.includes(book.id))
-          : page.books,
-        filters,
-      );
+  const books = empty
+    ? []
+    : remote
+      ? result.query === query
+        ? result.books
+        : []
+      : filterBooks(
+          favorites
+            ? page.books.filter((book) => saved.includes(book.id))
+            : page.books,
+          filters,
+        );
   return {
     books,
-    total: remote ? result.total : books.length,
+    invalidPrice,
+    total: empty ? 0 : remote ? result.total : books.length,
     pending,
-    error,
+    error: error && pending,
     reset() {
       setCursor(null);
       setError(false);

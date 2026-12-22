@@ -17,3 +17,8 @@ playwright-report/
 *.log
 *.tmp
 backend-node-express/var/
+*.pem
+*.p12
+*.pfx
+*.key
+*.db

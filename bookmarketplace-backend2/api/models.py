@@ -7,6 +7,7 @@ class Book(models.Model):
         settings.AUTH_USER_MODEL, null=True, on_delete=models.CASCADE
     )
     titulli = models.CharField(max_length=100)
+    author = models.CharField(max_length=100, blank=True)
     cmimi = models.PositiveIntegerField()
     description = models.CharField(max_length=1000, blank=True)
     city = models.CharField(max_length=60, blank=True)

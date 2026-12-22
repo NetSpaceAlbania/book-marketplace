@@ -1,4 +1,4 @@
-from django.db.models import Value
+from django.db.models import Q, Value
 from django.db.models.functions import Lower, Replace
 from django.http import JsonResponse
 from django.views.decorators.http import require_safe
@@ -7,7 +7,16 @@ from .serializers import card
 
 
 PAGE_SIZE = 16
-CARD_FIELDS = ("id", "titulli", "cmimi", "city", "university", "year", "foto_main")
+CARD_FIELDS = (
+    "id",
+    "titulli",
+    "author",
+    "cmimi",
+    "city",
+    "university",
+    "year",
+    "foto_main",
+)
 
 
 def published():
@@ -36,13 +45,16 @@ def matching(books, params):
     query = params.get("q", "").strip()[:100]
     if query:
         # SQLite's lower() only handles ASCII. Fold Albanian diacritics explicitly.
-        title = Lower("titulli")
-        for char, replacement in zip("ëËçÇ", "eecc"):
-            title = Replace(title, Value(char), Value(replacement))
-            query = query.replace(char, replacement)
-        books = books.alias(search_title=title).filter(
-            search_title__contains=query.lower()
-        )
+        def folded(field):
+            value = Lower(field)
+            for char, replacement in zip("ëËçÇ", "eecc"):
+                value = Replace(value, Value(char), Value(replacement))
+            return value
+
+        query = query.lower().translate(str.maketrans("ëç", "ec"))
+        books = books.alias(
+            search_title=folded("titulli"), search_author=folded("author")
+        ).filter(Q(search_title__contains=query) | Q(search_author__contains=query))
     for field in ("city", "university"):
         if params.get(field):
             books = books.filter(**{field: params[field]})

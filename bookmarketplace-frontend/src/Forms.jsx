@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { initialPhotos, Photos } from "./Photos";
 import { page, request } from "./api";
 
 const routes = {
@@ -37,7 +38,9 @@ function Form({ submit, action, children }) {
     <form onSubmit={handle}>
       {children}
       {error && <p role="alert">{error}</p>}
-      <button disabled={busy}>{busy ? "Duke dërguar…" : action}</button>
+      <button type="submit" disabled={busy}>
+        {busy ? "Duke dërguar…" : action}
+      </button>
     </form>
   );
 }
@@ -69,7 +72,9 @@ export function Account({ screen, required }) {
       </aside>
       <section className="panel">
         <h1>{title}</h1>
-        {done ? (
+        {["activate", "email", "confirm"].includes(screen) && !page.uid ? (
+          <p role="alert">Hap lidhjen e plotë nga emaili për të vazhduar.</p>
+        ) : done ? (
           <output>{success[screen]}</output>
         ) : (
           <>
@@ -165,12 +170,14 @@ export function Account({ screen, required }) {
 }
 export function Editor() {
   const book = page.book || {};
+  const [photos, setPhotos] = useState(() => initialPhotos(book));
   async function save(body) {
-    const photos = body.getAll("photos").filter((file) => file.size);
-    if (photos.length > 5 || photos.some((file) => file.size > 5242880))
-      throw Error("Zgjidh deri në 5 foto, maksimumi 5 MB secila.");
-    body.delete("photos");
-    photos.forEach((file, i) => body.set(i ? "foto_" + i : "foto_main", file));
+    const order = photos.map((item, i) => {
+      if (!item.file) return item.slot;
+      body.set(i ? "foto_" + i : "foto_main", item.file);
+      return "new";
+    });
+    body.set("photo_order", order.join(","));
     for (const key of ["whatsapp", "viber"])
       body.set(key, String(body.has(key)));
     const data = await request(
@@ -194,6 +201,10 @@ export function Editor() {
             maxLength="100"
             defaultValue={book.titulli}
           />
+        </label>
+        <label>
+          Autori (opsional)
+          <input name="author" maxLength="100" defaultValue={book.author} />
         </label>
         <label>
           Përshkrimi
@@ -245,16 +256,11 @@ export function Editor() {
             />
           </label>
         </div>
-        <label>
-          Foto (deri në 5, nga 5 MB){book.id && " · Zëvendësohen sipas radhës"}
-          <input
-            name="photos"
-            type="file"
-            multiple
-            accept="image/png,image/jpeg,image/webp"
-          />
-        </label>
-        <p>Numri i telefonit dhe profili i Instagramit do të jenë publikë.</p>
+        <Photos photos={photos} setPhotos={setPhotos} />
+        <h2>Kontakti</h2>
+        <p className="privacy">
+          Numri i telefonit dhe profili i Instagramit do të jenë publikë.
+        </p>
         <label>
           Telefoni me prefiks
           <input

@@ -5,7 +5,9 @@ export function filterBooks(books, filters) {
   const query = normalize(q.trim());
   const matches = books.filter(
     (book) =>
-      (!query || normalize(book.titulli).includes(query)) &&
+      (!query ||
+        normalize(book.titulli).includes(query) ||
+        normalize(book.author || "").includes(query)) &&
       (!city || book.city === city) &&
       (!university || book.university === university) &&
       (!year || book.year === Number(year)) &&

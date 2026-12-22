@@ -28,11 +28,54 @@ class BookSerializer(serializers.ModelSerializer):
     foto_3 = Cover(required=False)
     foto_4 = Cover(required=False)
 
+    # Each position references a slot on this listing or a fresh upload.
+    # Omitting the order keeps the original partial-update API intact.
+    photo_order = serializers.CharField(
+        write_only=True, required=False, allow_blank=True, max_length=19
+    )
+
+    def validate(self, attrs):
+        order = attrs.pop("photo_order", None)
+        if order is None:
+            return attrs
+        slots = order.split(",") if order else []
+        invalid = serializers.ValidationError(
+            {"photo_order": "Rifresko faqen dhe kontrollo fotot."}
+        )
+        if len(slots) > len(PHOTOS):
+            raise invalid
+        used = set()
+        for index, field in enumerate(PHOTOS):
+            source = slots[index] if index < len(slots) else None
+            if source == "new":
+                if field not in attrs:
+                    raise invalid
+                continue
+            if field in attrs:
+                raise invalid
+            if source is None:
+                attrs[field] = ""
+                continue
+            if (
+                not self.instance
+                or source not in ("0", "1", "2", "3", "4")
+                or source in used
+            ):
+                raise invalid
+            existing = getattr(self.instance, PHOTOS[int(source)])
+            if not existing:
+                raise invalid
+            used.add(source)
+            attrs[field] = existing.name
+        return attrs
+
     class Meta:
         model = Book
         fields = [
             "id",
             "titulli",
+            "author",
+            "photo_order",
             "cmimi",
             "description",
             "city",
@@ -51,6 +94,7 @@ def card(book):
     return {
         "id": book.pk,
         "titulli": book.titulli,
+        "author": book.author,
         "cmimi": book.cmimi,
         "city": book.city,
         "university": book.university,

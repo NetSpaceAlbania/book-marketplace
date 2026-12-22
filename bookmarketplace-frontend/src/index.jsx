@@ -3,7 +3,12 @@ import { createRoot } from "react-dom/client";
 import { Plus, UserRound, LogOut, Heart } from "lucide-react";
 import { page, request } from "./api";
 import { Catalog, Detail, MyListings } from "./Catalog";
-import { Account, Editor } from "./Forms";
+const Account = React.lazy(() =>
+  import("./Forms").then((m) => ({ default: m.Account })),
+);
+const Editor = React.lazy(() =>
+  import("./Forms").then((m) => ({ default: m.Editor })),
+);
 import "./index.css";
 import { SavedProvider } from "./Saved";
 
@@ -99,7 +104,9 @@ createRoot(document.getElementById("root")).render(
     <SavedProvider>
       <Header />
       <main className="wrap" id="main">
-        <Content />
+        <React.Suspense fallback={<output>Duke ngarkuar…</output>}>
+          <Content />
+        </React.Suspense>
       </main>
       <footer className="wrap row">
         <span>© {new Date().getFullYear()} BMPlace</span>

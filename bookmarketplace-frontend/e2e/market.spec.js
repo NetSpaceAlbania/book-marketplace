@@ -51,6 +51,16 @@ test("mobile routes and listing lifecycle", async ({ page }, info) => {
   await check("http://127.0.0.1:8185/", "legacy");
   await check("http://127.0.0.1:8185/register", "register");
   await check("/password/reset/confirm/demo/test", "legacy-confirm");
+  await check("/activate#demo/test", "fragment");
+  await expect(page).toHaveURL("/activate");
+  await page.route("**/auth/users/activation/", async (route) => {
+    const body = route.request().postData();
+    expect(body).toContain("demo");
+    expect(body).toContain("test");
+    await route.fulfill({ status: 204 });
+  });
+  await page.locator("form button[type=submit]").click();
+  await expect(page.locator("output")).toHaveText("Llogaria u aktivizua.");
   await page.goto("/");
   await expect(page.locator("article")).toHaveCount(16);
   await page.getByRole("button", { name: "Shfaq më shumë" }).click();
@@ -65,33 +75,64 @@ test("mobile routes and listing lifecycle", async ({ page }, info) => {
   await page.goto("/signin");
   await page.fill(':is(input,textarea)[name="email"]', "reader@example.test");
   await page.fill(':is(input,textarea)[name="password"]', "LocalBooks!2438");
-  await page.click("form button");
+  await page.click("form button[type=submit]");
   await expect(page).toHaveURL("/");
   await check("/createlistings", "create");
   const fill = (name, value) =>
     page.fill(':is(input,textarea)[name="' + name + '"]', value);
   await fill("titulli", "Libri i testit");
+  await fill("author", "Çajupi");
   await fill("description", "Përshkrimi i librit");
   await fill("city", "Berat");
   await fill("cmimi", "550");
   await fill("phone", "+355000000000");
   await page.setInputFiles("[type=file]", "public/share.png");
-  await page.click("form button");
+  await page.setInputFiles("[type=file]", "public/share.png");
+  await expect(page.locator(".uploads img")).toHaveCount(2);
+  await page
+    .getByRole("button", { name: "Vendos foton 2 si kopertinë" })
+    .click();
+  for (const width of [375, 1366]) {
+    await page.setViewportSize({ width, height: 812 });
+    await page.screenshot({
+      path: info.outputPath("preview" + width + ".png"),
+      fullPage: true,
+    });
+  }
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.click("form button[type=submit]");
   await expect(page).toHaveURL(/detailedlisting/);
   const id = page.url().split("/").pop();
   await check("/detailedlisting/" + id, "detail");
-  await expect(page.locator(".detail img")).toBeVisible();
+  await expect(page.locator(".cover img").first()).toBeVisible();
+  await expect(page.locator(".author")).toHaveText("Çajupi");
+  await page.getByRole("button", { name: "Zmadho" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator("dialog output")).toHaveText("2 / 2");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Zmadho" })).toBeFocused();
+  await page.getByRole("button", { name: "Kopjo lidhjen" }).click();
+  await expect(page.locator(".copied")).not.toBeEmpty();
   await check("/mylistings", "mine");
   await check("/createlistings/" + id, "edit");
+  await page.getByRole("button", { name: "Hiq foton 1" }).click();
   await fill("titulli", "Libri i ndryshuar");
-  await page.click("form button");
+  await page.click("form button[type=submit]");
   await expect(page.locator("h1")).toHaveText("Libri i ndryshuar");
   await page.goto("/");
+  await fill("q", "cajupi");
+  await expect(page.locator("article")).toHaveCount(1);
   await fill("q", "ndryshuar");
   await expect(page.locator("article")).toHaveCount(1);
   await page.getByRole("button", { name: "Filtrat" }).click();
   await fill("min", "600");
   await expect(page.getByText("Nuk u gjet asnjë libër.")).toBeVisible();
+  await fill("max", "500");
+  await expect(page.getByRole("alert")).toContainText("Çmimi minimal");
+  await page.getByText("Pastro filtrat").click();
+  await expect(page.locator("[name=q]")).toHaveValue("ndryshuar");
+  await expect(page.locator("article")).toHaveCount(1);
   await page.goto("/mylistings");
   page.once("dialog", (dialog) => dialog.accept());
   await page

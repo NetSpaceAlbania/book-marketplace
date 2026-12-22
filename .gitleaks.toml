@@ -1,0 +1,10 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "marketplace-secret"
+description = "Literal signing, mail or provider credential"
+regex = '''(?i)\b(?:(?:django_)?secret_key|email_host_password|email pass|api_secret|cloudinary_url|mongo_url)\s*[:=]\s*["']?([^\s"'$}{]{6,})'''
+secretGroup = 1
+[[rules.allowlists]]
+regexes = ['''^(?:os\.|process\.env\.|secrets\.|python$)''']

@@ -22,6 +22,9 @@ urlpatterns = [
         pages.page,
         {"screen": "confirm"},
     ),
+    path("activate", pages.page, {"screen": "activate"}),
+    path("resetpassword/confirm", pages.page, {"screen": "confirm"}),
+    path("email/reset/confirm", pages.page, {"screen": "email"}),
     path("activate/<slug:uid>/<slug:token>", pages.page, {"screen": "activate"}),
     path(
         "email/reset/confirm/<slug:uid>/<slug:token>", pages.page, {"screen": "email"}

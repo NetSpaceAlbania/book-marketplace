@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import request from "supertest";
-import { hash, matches, upgradeLegacy } from "../src/db/password.js";
+import { hash, matches } from "../src/db/password.js";
 const temp = await mkdtemp(join(tmpdir(), "book-api-"));
 process.env.LISTINGS_FILE = join(temp, "test.json");
 const { changeListings, readListings } = await import("../src/lib/fs-tools.js");
@@ -41,19 +41,6 @@ test("concurrent changes retain both records", async () => {
   await rm(temp, { recursive: true });
 });
 
-test("legacy logins transition to one-way hashes", async () => {
-  const { AES } = await import("crypto-es");
-  process.env.LEGACY_PASSWORD_KEY = "test-key";
-  const password = "Local-Test!24597";
-  let saved;
-  const user = {
-    password: AES.encrypt(password, process.env.LEGACY_PASSWORD_KEY).toString(),
-    updateOne(update) {
-      saved = update.$set.password;
-      return { where: () => ({ modifiedCount: 1 }) };
-    },
-  };
-  assert.ok(await upgradeLegacy(user, password));
-  assert.ok(await matches(password, saved));
-  delete process.env.LEGACY_PASSWORD_KEY;
+test("legacy password records require an account reset", async () => {
+  assert.equal(await matches("example", "U2FsdGVkX1-invalid"), false);
 });

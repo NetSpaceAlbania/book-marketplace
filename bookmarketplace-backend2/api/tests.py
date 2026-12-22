@@ -20,7 +20,7 @@ class MarketplaceTest(TestCase):
         )
         self.assertEqual(response.status_code, 201, response.content)
         uid, token = re.search(
-            r"/activate/([\w-]+)/([\w-]+)", mail.outbox[-1].body
+            r"/activate#([\w-]+)/([\w-]+)", mail.outbox[-1].body
         ).groups()
         self.assertEqual(
             self.client.post(
@@ -35,7 +35,7 @@ class MarketplaceTest(TestCase):
             204,
         )
         uid, token = re.search(
-            r"/resetpassword/confirm/([\w-]+)/([\w-]+)", mail.outbox[-1].body
+            r"/resetpassword/confirm#([\w-]+)/([\w-]+)", mail.outbox[-1].body
         ).groups()
         reset = dict(
             uid=uid,
@@ -54,6 +54,16 @@ class MarketplaceTest(TestCase):
             204,
         )
         self.assertEqual(self.client.delete("/api/session/").status_code, 204)
+
+    def test_password_change_revokes_api_access(self):
+        from rest_framework_simplejwt.tokens import RefreshToken
+
+        token = RefreshToken.for_user(self.member).access_token
+        headers = {"HTTP_AUTHORIZATION": f"Bearer {token}"}
+        self.assertEqual(self.client.get("/api/", **headers).status_code, 200)
+        self.member.set_password("Replacement-830215")
+        self.member.save(update_fields=["password"])
+        self.assertIn(self.client.get("/api/", **headers).status_code, (401, 403))
 
     def test_publishing(self):
         self.client.force_login(self.member)
@@ -85,6 +95,9 @@ class MarketplaceTest(TestCase):
             "resetpassword",
             "mylistings",
             "createlistings",
+            "activate",
+            "resetpassword/confirm",
+            "email/reset/confirm",
             "activate/u/private-link",
             "resetpassword/confirm/u/private-link",
             "email/reset/confirm/u/private-link",
@@ -137,6 +150,34 @@ class MarketplaceTest(TestCase):
         self.assertEqual((len(result["books"]), result["total"]), (16, 50))
         self.assertEqual(result["books"][0]["cmimi"], 18)
         self.assertNotIn("phone", result["books"][0])
+
+    def test_author_search_and_photo_order(self):
+        book = Book.objects.create(
+            titulli="Vepra",
+            author="Çajupi",
+            cmimi=400,
+            owner=self.member,
+            foto_main="a.webp",
+            foto_1="b.webp",
+        )
+        result = self.client.get("/api/catalog/", {"q": "cajupi"}).json()
+        self.assertEqual(result["books"][0]["author"], book.author)
+        self.assertContains(
+            self.client.get(f"/detailedlisting/{book.pk}"), "Vepra — Çajupi"
+        )
+        self.client.force_login(self.member)
+        url = f"/api/book-update/{book.pk}/"
+        for invalid in ("0,0", "4", "new", "other.webp"):
+            self.assertEqual(
+                self.client.post(url, {"photo_order": invalid}).status_code, 400
+            )
+        self.assertEqual(self.client.post(url, {"photo_order": "1"}).status_code, 200)
+        book.refresh_from_db()
+        self.assertEqual(book.foto_main.name, "b.webp")
+        self.assertFalse(book.foto_1)
+        self.assertEqual(self.client.post(url, {"photo_order": ""}).status_code, 200)
+        book.refresh_from_db()
+        self.assertFalse(book.foto_main)
 
     def test_cover_encoding(self):
         from django.core.files.uploadedfile import SimpleUploadedFile

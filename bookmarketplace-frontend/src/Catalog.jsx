@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import {
   Search,
   SlidersHorizontal,
@@ -7,13 +7,17 @@ import {
   Phone,
   ArrowUpDown,
   ChevronDown,
+  ZoomIn,
+  ArrowRight,
+  Link2,
   X,
 } from "lucide-react";
 import Artwork from "./Artwork";
 import { useSaved, SaveButton } from "./Saved";
 import { page, request } from "./api";
 import { useCatalog } from "./useCatalog";
-const price = (book) => book.cmimi.toLocaleString("sq-AL") + " lekë";
+const money = new Intl.NumberFormat("sq-AL");
+const price = (book) => money.format(book.cmimi) + " lekë";
 function Cover({ book, photo, lazy }) {
   const [broken, setBroken] = useState(false);
   return (
@@ -23,7 +27,8 @@ function Cover({ book, photo, lazy }) {
           loading={lazy ? "lazy" : "eager"}
           src={photo}
           onError={() => setBroken(true)}
-          alt={book.titulli}
+          alt=""
+          decoding="async"
           width="320"
           height="400"
         />
@@ -42,6 +47,7 @@ function Grid({ books, manage = false }) {
           <a className="card" href={"/detailedlisting/" + book.id}>
             <Cover lazy={index >= 4} photo={book.photo} book={book} />
             <h3>{book.titulli}</h3>
+            {book.author && <small className="byline">{book.author}</small>}
             <strong>{price(book)}</strong>
             {book.city && (
               <small>
@@ -101,12 +107,11 @@ export function Catalog() {
   const [open, setOpen] = useState(
     ["city", "university", "year", "min", "max"].some((key) => filters[key]),
   );
+  const search = useRef(null);
   const saved = useSaved();
   const favorites = filters.saved === "1";
-  const { books, total, pending, error, load, retry, reset } = useCatalog(
-    filters,
-    saved,
-  );
+  const { books, total, pending, error, load, retry, reset, invalidPrice } =
+    useCatalog(filters, saved);
   const active = ["city", "university", "year", "min", "max"].filter(
     (key) => filters[key],
   );
@@ -115,6 +120,9 @@ export function Catalog() {
     const { name, value } = event.target;
     const next = { ...filters, [name]: value };
     if (!value) delete next[name];
+    apply(next);
+  }
+  function apply(next) {
     setFilters(next);
     reset();
     history.replaceState(
@@ -163,16 +171,20 @@ export function Catalog() {
           <search className="search">
             <Search aria-hidden="true" />
             <input
+              ref={search}
               type="search"
-              placeholder="Kërko një libër sipas titullit…"
+              placeholder="Titulli ose autori…"
               maxLength={100}
-              aria-label="Kërko sipas titullit"
+              aria-label="Kërko sipas titullit ose autorit"
               {...field("q")}
             />
             {filters.q && (
               <button
                 className="plain"
-                onClick={() => update({ target: { name: "q", value: "" } })}
+                onClick={() => {
+                  update({ target: { name: "q", value: "" } });
+                  search.current.focus();
+                }}
                 aria-label="Pastro kërkimin"
               >
                 <X size={18} />
@@ -210,6 +222,7 @@ export function Catalog() {
             title="Filtrat"
             onClick={() => setOpen(!open)}
             aria-expanded={open}
+            aria-controls={open ? "catalog-filters" : undefined}
           >
             <SlidersHorizontal size={17} />
             Filtrat {active.length || ""}
@@ -226,7 +239,7 @@ export function Catalog() {
         </div>
       </div>
       {open && (
-        <div className="filters">
+        <div className="filters" id="catalog-filters">
           {choices("city", "Qyteti")}
           {choices("university", "Universiteti")}
           {choices("year", "Viti")}
@@ -238,7 +251,33 @@ export function Catalog() {
             Maks. lekë
             <input type="number" min="0" {...field("max")} />
           </label>
-          <a href={clearLink}>Pastro filtrat</a>
+          <button
+            className="plain"
+            onClick={() =>
+              apply(
+                Object.fromEntries(
+                  Object.entries(filters).filter(([k]) => !active.includes(k)),
+                ),
+              )
+            }
+          >
+            Pastro filtrat
+          </button>
+        </div>
+      )}
+      {active.length > 0 && (
+        <div className="chips">
+          {active.map((key) => (
+            <button
+              key={key}
+              onClick={() => update({ target: { name: key, value: "" } })}
+            >
+              <span className="sr-only">Hiq filtrin </span>
+              {{ min: "Nga ", max: "Deri në ", year: "Viti " }[key]}
+              {filters[key]}
+              {["min", "max"].includes(key) ? " lekë" : ""} <X size={16} />
+            </button>
+          ))}
         </div>
       )}
       {error && (
@@ -246,7 +285,11 @@ export function Catalog() {
           Kërkimi dështoi. <button onClick={retry}>Provo përsëri</button>
         </p>
       )}
-      {pending && !error && !books.length ? (
+      {invalidPrice ? (
+        <p role="alert">
+          Çmimi minimal nuk mund të jetë më i lartë se çmimi maksimal.
+        </p>
+      ) : error && !books.length ? null : pending && !books.length ? (
         <output>Duke kërkuar…</output>
       ) : books.length ? (
         <Grid books={books} />
@@ -285,7 +328,23 @@ export function Detail() {
     book.foto_3,
     book.foto_4,
   ].filter(Boolean);
-  const [photo, setPhoto] = useState(photos[0]);
+  const [index, setIndex] = useState(0);
+  const photo = photos[index];
+  const dialog = useRef(null);
+  const zoom = useRef(null);
+  const [notice, setNotice] = useState("");
+  function move(step) {
+    setIndex((i) => (i + step + photos.length) % photos.length);
+  }
+  async function copyLink() {
+    const url = location.origin + "/detailedlisting/" + book.id;
+    try {
+      await navigator.clipboard.writeText(url);
+      setNotice("Lidhja u kopjua.");
+    } catch {
+      setNotice(url);
+    }
+  }
   const number = book.phone.replace(/[^0-9+]/g, "");
   return (
     <>
@@ -295,17 +354,64 @@ export function Detail() {
       </a>
       <div className="detail">
         <div>
-          <Cover book={book} photo={photo} key={photo} />
+          <div className="gallery">
+            <Cover book={book} photo={photo} key={photo} />
+            {photo && (
+              <button
+                ref={zoom}
+                className="zoom"
+                onClick={() => dialog.current.showModal()}
+              >
+                <ZoomIn size={18} /> Zmadho
+              </button>
+            )}
+          </div>
+          {photo && (
+            <dialog
+              ref={dialog}
+              onClose={() => zoom.current?.focus()}
+              aria-label={"Fotot e librit " + book.titulli}
+              onKeyDown={(event) => {
+                if (event.key === "ArrowRight") move(1);
+                if (event.key === "ArrowLeft") move(-1);
+              }}
+            >
+              <button
+                className="close"
+                onClick={() => dialog.current.close()}
+                aria-label="Mbyll"
+              >
+                <X />
+              </button>
+              <img src={photo} alt={book.titulli + " · Foto " + (index + 1)} />
+              {photos.length > 1 && (
+                <div className="row">
+                  <button
+                    aria-label="Fotoja e mëparshme"
+                    onClick={() => move(-1)}
+                  >
+                    <ArrowLeft />
+                  </button>
+                  <output>
+                    {index + 1} / {photos.length}
+                  </output>
+                  <button aria-label="Fotoja tjetër" onClick={() => move(1)}>
+                    <ArrowRight />
+                  </button>
+                </div>
+              )}
+            </dialog>
+          )}
           {photos.length > 1 && (
-            <div className="actions">
+            <div className="thumbs">
               {photos.map((src, i) => (
                 <button
                   key={src}
-                  className="outline"
-                  aria-pressed={src === photo}
-                  onClick={() => setPhoto(src)}
+                  aria-label={"Foto " + (i + 1)}
+                  aria-pressed={i === index}
+                  onClick={() => setIndex(i)}
                 >
-                  Foto {i + 1}
+                  <img src={src} alt="" width="52" height="60" loading="lazy" />
                 </button>
               ))}
             </div>
@@ -316,13 +422,21 @@ export function Detail() {
             <h1>{book.titulli}</h1>
             <SaveButton book={book} />
           </div>
+          {book.author && (
+            <a
+              className="author"
+              href={"/?q=" + encodeURIComponent(book.author)}
+            >
+              {book.author}
+            </a>
+          )}
           <strong>{price(book)}</strong>
           <p>
             {[
               book.city,
               book.university,
               book.year && "Viti " + book.year,
-              new Date(book.data).toLocaleDateString("sq-AL"),
+              book.data.slice(0, 10).split("-").reverse().join("."),
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -335,6 +449,10 @@ export function Detail() {
             </a>
           )}
           <div className="actions">
+            <button className="outline" onClick={copyLink}>
+              <Link2 size={17} />
+              Kopjo lidhjen
+            </button>
             {number && book.whatsapp && (
               <a href={"https://wa.me/" + number.replace("+", "")}>WhatsApp</a>
             )}
@@ -349,6 +467,7 @@ export function Detail() {
               </a>
             )}
           </div>
+          <output className="copied">{notice}</output>
         </div>
       </div>
       {page.books.length > 0 && (

@@ -1,7 +1,7 @@
 import express from "express";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
-import { hash, matches, validPassword, upgradeLegacy } from "../password.js";
+import { hash, matches, validPassword } from "../password.js";
 const router = express.Router();
 router.post("/register", async (req, res) => {
   const { username, email, password } = req.body ?? {};
@@ -29,10 +29,7 @@ router.post("/login", async (req, res) => {
   )
     return res.sendStatus(400);
   const user = await User.findOne({ email }).select("+password");
-  if (
-    !(await matches(password, user?.password)) &&
-    !(await upgradeLegacy(user, password))
-  )
+  if (!(await matches(password, user?.password)))
     return res.sendStatus(401);
   const accessToken = jwt.sign(
     { id: user.id, version: user.version },
