@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }} · BMPlace</title>
+<meta name="description" content="{{ description }}">
+<meta name="robots" content="noindex, nofollow">
+<meta property="og:title" content="{{ title }} · BMPlace">
+<meta property="og:description" content="{{ description }}">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="sq_AL">
+<meta property="og:url" content="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}">
+<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}/static/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{ title }} · BMPlace">
+<meta name="twitter:description" content="{{ description }}">
+<meta name="twitter:image" content="{{ request.scheme }}://{{ request.get_host }}/static/share.png">
+<link rel="icon" href="/static/mark.svg">
+<link rel="preload" href="/static/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:"DM Sans";font-weight:100 1000;font-display:swap;src:url("/static/dm-sans.woff2") format("woff2")}
+main{background:white;padding:clamp(1.2rem,5vw,3rem);border-radius:22px;margin-top:2rem}
+nav a{font-weight:700;text-decoration:none}
+nav a:first-child{display:flex;align-items:center;gap:6px;font-size:1.25rem;letter-spacing:-.04em}
+
+body{color:#151b31;background:#edf0ff;font:1rem/1.5 "DM Sans",system-ui;margin:2rem auto;padding:0 1rem;max-width:42rem;overflow-wrap:anywhere}
+nav{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}a{color:#3044cb}
+input,button{font:inherit;border:1px solid #ccd0dc;padding:.7rem;border-radius:.5rem;box-sizing:border-box;margin:.5rem 0 1rem;width:100%}
+button{background:#3044cb;color:white;cursor:pointer}h1{letter-spacing:-.055em;margin-top:0}
+.errorlist{color:#932818}img{max-width:100%;height:auto}
+</style>
+</head>
+<body>
+<nav><a href="/"><img src="/static/mark.svg" width="31" height="31" alt="">BMPlace</a><a href="{% url 'register' %}">Regjistrohu</a></nav>
+<main><h1>{{ title }}</h1>{% block content %}{% endblock %}</main>
+</body>
+</html>

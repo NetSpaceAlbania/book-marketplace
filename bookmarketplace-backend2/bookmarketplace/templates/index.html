@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="sq">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ page.title }} · BMPlace</title>
+  <meta name="description" content="{{ page.description }}">
+  {% if not public %}<meta name="robots" content="noindex, nofollow">{% endif %}
+  {% if public %}<link rel="canonical" href="{{ canonical }}">{% endif %}
+  <meta property="og:title" content="{{ page.title }} · BMPlace">
+  <meta property="og:description" content="{{ page.description }}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="BMPlace">
+  <meta property="og:locale" content="sq_AL">
+  <meta property="og:url" content="{{ canonical }}">
+  <meta property="og:image" content="{{ image }}">
+  <meta property="og:image:alt" content="{{ page.title }} · BMPlace">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ page.title }} · BMPlace">
+  <meta name="twitter:description" content="{{ page.description }}">
+  <meta name="twitter:image" content="{{ image }}">
+  <meta name="theme-color" content="#3346d3">
+  {% if page.screen == "home" %}
+    <link rel="preload" as="image" href="/static/shelf.svg" fetchpriority="high">
+  {% elif page.screen == "detail" and page.book.foto_main %}
+    <link rel="preload" as="image" href="{{ page.book.foto_main }}" fetchpriority="high">
+  {% endif %}
+  <link rel="preload" href="/static/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="/static/mark.svg">
+  {% for css in assets.css %}<link rel="stylesheet" href="/static/{{ css }}">{% endfor %}
+  <script type="module" src="/static/{{ assets.file }}"></script>
+</head>
+<body>
+  <div id="root"></div>
+  <noscript>
+    <h1>{{ page.title }}</h1>
+    <p>{{ page.description }}</p>
+    {% if public %}
+      {% for item in page.books %}
+        <p><a href="/detailedlisting/{{ item.id }}">{{ item.titulli }}</a> · {{ item.cmimi }} lekë</p>
+      {% endfor %}
+    {% endif %}
+    <p>Aktivizo JavaScript për të përdorur të gjitha funksionet.</p>
+  </noscript>
+  {{ page|json_script:"page" }}
+</body>
+</html>

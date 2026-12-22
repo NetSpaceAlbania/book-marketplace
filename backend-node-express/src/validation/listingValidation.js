@@ -1,12 +1,19 @@
-import { body } from "express-validator";
-
-export const validateListing = [
-    body("title")
-      .isString()
-      .isLength({ min: 5, max: 50 })
-      .withMessage("Title must be between 5 and 50 characters"),
-    body("description")
-      .isString()
-      .isLength({ min: 5, max: 500 })
-      .withMessage("Description must be between 5 and 500 characters"),
-  ];
+export function fields(body) {
+  const { title, description, price } = body ?? {};
+  if (
+    typeof title !== "string" ||
+    !title.trim() ||
+    title.trim().length > 100 ||
+    typeof description !== "string" ||
+    !description.trim() ||
+    description.trim().length > 1000 ||
+    !["number", "string"].includes(typeof price) ||
+    !/^\d{1,8}$/.test(price)
+  )
+    return null;
+  return {
+    title: title.trim(),
+    description: description.trim(),
+    price: Number(price),
+  };
+}

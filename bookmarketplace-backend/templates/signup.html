@@ -1,19 +1,4 @@
-<!DOCTYPE html>
-<html>
-    <head>
-        <title>Book Marketplace</title>
-
-    </head>
-    <body>
-<<<<<<< HEAD
-    <form action="">
-        {{form}}
-        <input type="submit", value="signup">
-    </form>
-    </body>
-</html>
-
-        <h1>HIIIIIII</h1>
-    </body>
-</html>
-
+{% extends "base.html" %}
+{% block content %}
+<form method="post">{% csrf_token %}{{ form.as_div }}<button>Regjistrohu</button></form>
+{% endblock %}

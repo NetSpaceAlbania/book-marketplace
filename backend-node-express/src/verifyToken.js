@@ -1,18 +1,20 @@
 import jwt from "jsonwebtoken";
-
-function verify(req, res, next) {
-  const authHeader = req.headers.token;
-  if (authHeader) {
-    const token = authHeader.split(" ")[1];
-
-    jwt.verify(token, process.env.SECRET_KEY, (err, user) => {
-      if (err) res.status(403).json("Token is not valid!");
-      req.user = user;
-      next();
+import User from "./db/models/User.js";
+export default async function verify(req, res, next) {
+  const token = /^Bearer (\S+)$/i.exec(
+    req.get("authorization") || req.get("token"),
+  )?.[1];
+  if (!token) return res.sendStatus(401);
+  let claims;
+  try {
+    claims = jwt.verify(token, process.env.SECRET_KEY, {
+      algorithms: ["HS256"],
     });
-  } else {
-    return res.status(401).json("You are not authenticated!");
+  } catch {
+    return res.sendStatus(401);
   }
+  const user = await User.findById(claims.id);
+  if (!user || user.version !== claims.version) return res.sendStatus(401);
+  req.user = user;
+  next();
 }
-
-export default verify;

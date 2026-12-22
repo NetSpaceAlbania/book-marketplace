@@ -1,28 +1,42 @@
-"""bookmarketplace URL Configuration
-
-The `urlpatterns` list routes URLs to views. For more information please see:
-    https://docs.djangoproject.com/en/3.1/topics/http/urls/
-Examples:
-Function views
-    1. Add an import:  from my_app import views
-    2. Add a URL to urlpatterns:  path('', views.home, name='home')
-Class-based views
-    1. Add an import:  from other_app.views import Home
-    2. Add a URL to urlpatterns:  path('', Home.as_view(), name='home')
-Including another URLconf
-    1. Import the include() function: from django.urls import include, path
-    2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
-"""
-from django.urls import path, include, re_path
-from django.views.generic import TemplateView
 from django.conf import settings
 from django.conf.urls.static import static
+from django.urls import include, path, re_path
+from . import pages
 
 urlpatterns = [
-    path('auth/', include('djoser.urls')),
-    path('auth/', include('djoser.urls.jwt')),
-    path('api/', include('api.urls')),
-
+    path("auth/", include("djoser.urls")),
+    path("auth/", include("djoser.urls.jwt")),
+    path("api/", include("api.urls")),
+    path("robots.txt", pages.robots),
+    path("sitemap.xml", pages.sitemap),
+    path("", pages.page, {"screen": "home"}),
+    path("detailedlisting/<int:pk>", pages.page, {"screen": "detail"}),
+    path("createlistings/<int:pk>", pages.page, {"screen": "edit"}),
+    path(
+        "resetpassword/confirm/<slug:uid>/<slug:token>",
+        pages.page,
+        {"screen": "confirm"},
+    ),
+    path(
+        "password/reset/confirm/<slug:uid>/<slug:token>",
+        pages.page,
+        {"screen": "confirm"},
+    ),
+    path("activate/<slug:uid>/<slug:token>", pages.page, {"screen": "activate"}),
+    path(
+        "email/reset/confirm/<slug:uid>/<slug:token>", pages.page, {"screen": "email"}
+    ),
+    *[
+        path(screen, pages.page, {"screen": screen})
+        for screen in [
+            "signin",
+            "signup",
+            "resetpassword",
+            "mylistings",
+            "createlistings",
+        ]
+    ],
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
-
-urlpatterns += [re_path(r'^.*', TemplateView.as_view(template_name='index.html'))]
+urlpatterns += [
+    re_path(r"^(?!api/|auth/|static/|media/).*", pages.page, {"screen": "missing"})
+]
