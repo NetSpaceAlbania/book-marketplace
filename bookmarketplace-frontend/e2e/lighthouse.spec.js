@@ -1,40 +1,44 @@
 import { test, expect, chromium } from "@playwright/test";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import lighthouse from "lighthouse";
 
 const categories = ["performance", "accessibility", "best-practices", "seo"];
 for (const path of ["/", "/detailedlisting/1"]) {
   test("mobile Lighthouse " + path, async ({ baseURL }, info) => {
-    const output = info.outputPath("report.json");
-    const args = [
-      "node_modules/lighthouse/cli/index.js",
-      new URL(path, baseURL).href,
-      "--quiet",
-      "--chrome-flags=--headless --no-first-run",
-      "--only-categories=" + categories.join(","),
-      "--output=json",
-      "--output-path=" + output,
-    ];
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        await promisify(execFile)(process.execPath, args, {
-          env: { ...process.env, CHROME_PATH: chromium.executablePath() },
-          timeout: 38000,
-        });
-        break;
-      } catch (error) {
-        if (attempt === 2 || !error.stderr?.includes("NO_NAVSTART"))
-          throw error;
-      }
-    }
-    const report = JSON.parse(await readFile(output, "utf8"));
-    for (const category of categories) {
-      const { score } = report.categories[category];
-      console.log(path, category, score * 100);
-      expect(score, category).toBeGreaterThanOrEqual(
-        category === "performance" ? 0.9 : 1,
+    // Use Playwright's Chromium launcher on every platform. Chrome chooses an
+    // available loopback port and records it in this test's isolated profile.
+    const profile = info.outputPath("chrome-profile");
+    const context = await chromium.launchPersistentContext(profile, {
+      channel: "chromium",
+      args: ["--remote-debugging-port=0"],
+    });
+    try {
+      const endpoint = await readFile(
+        join(profile, "DevToolsActivePort"),
+        "utf8",
       );
+      const port = Number.parseInt(endpoint, 10);
+      const url = new URL(path, baseURL).href;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const { lhr } = await lighthouse(url, {
+          port,
+          onlyCategories: categories,
+        });
+        if (lhr.runtimeError?.code === "NO_NAVSTART" && attempt < 2) continue;
+        await writeFile(info.outputPath("report.json"), JSON.stringify(lhr));
+        expect(lhr.runtimeError).toBeUndefined();
+        for (const category of categories) {
+          const { score } = lhr.categories[category];
+          console.log(path, category, score * 100);
+          expect(score, category).toBeGreaterThanOrEqual(
+            category === "performance" ? 0.9 : 1,
+          );
+        }
+        break;
+      }
+    } finally {
+      await context.close();
     }
   });
 }
