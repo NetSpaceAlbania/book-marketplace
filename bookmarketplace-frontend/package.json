@@ -12,7 +12,7 @@
     "lighthouse": "playwright test lighthouse.spec.js"
   },
   "dependencies": {
-    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource-variable/dm-sans": "^6.0.0",
     "lucide-react": "^1.95.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
